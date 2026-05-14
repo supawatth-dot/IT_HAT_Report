@@ -30,6 +30,9 @@ function getStats(report?: MonthlyReport) {
 
 export default function ReportDashboard() {
   const [month, setMonth] = useState("2026-04");
+  const [selectedIssueKey, setSelectedIssueKey] = useState<string | null>(null);
+  const [notesByIssue, setNotesByIssue] = useState<Record<string, string>>({});
+
   const report = reportByMonth.get(month);
 
   const monthLabel = useMemo(
@@ -38,6 +41,11 @@ export default function ReportDashboard() {
   );
 
   const stats = getStats(report);
+
+  const selectedIssue = useMemo(() => {
+    if (!report || !selectedIssueKey) return null;
+    return report.issues.find((i) => `${report.monthKey}-${i.no}` === selectedIssueKey) ?? null;
+  }, [report, selectedIssueKey]);
 
   return (
     <main className="mx-auto max-w-7xl p-6">
@@ -53,7 +61,10 @@ export default function ReportDashboard() {
           <div className="flex items-center gap-2">
             <select
               value={month}
-              onChange={(e) => setMonth(e.target.value)}
+              onChange={(e) => {
+                setMonth(e.target.value);
+                setSelectedIssueKey(null);
+              }}
               className="rounded-md border border-slate-500 bg-slate-800 px-3 py-2 text-xs text-white"
             >
               {ALL_MONTHS.map((m) => (
@@ -96,24 +107,65 @@ export default function ReportDashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {report.issues.map((item) => (
-                      <tr key={`${item.no}-${item.title}`} className="border-t border-slate-100">
-                        <td className="px-3 py-2 text-slate-500">{item.no}</td>
-                        <td className="px-3 py-2 font-medium text-slate-800">{item.title}</td>
-                        <td className="px-3 py-2">
-                          <span className="rounded bg-slate-100 px-2 py-1 font-mono text-xs">{item.ticket}</span>
-                        </td>
-                        <td className="px-3 py-2 text-slate-700">{item.cat}</td>
-                        <td className="px-3 py-2">
-                          <span className={`rounded-full px-2 py-1 text-xs font-medium ${STATUS_CLASS[item.status]}`}>
-                            {STATUS_LABEL[item.status]}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2 text-slate-600">{item.comment}</td>
-                      </tr>
-                    ))}
+                    {report.issues.map((item) => {
+                      const issueKey = `${report.monthKey}-${item.no}`;
+                      const isActive = selectedIssueKey === issueKey;
+
+                      return (
+                        <tr
+                          key={`${item.no}-${item.title}`}
+                          className={`cursor-pointer border-t border-slate-100 ${isActive ? "bg-blue-50" : ""}`}
+                          onClick={() => setSelectedIssueKey(issueKey)}
+                        >
+                          <td className="px-3 py-2 text-slate-500">{item.no}</td>
+                          <td className="px-3 py-2 font-medium text-slate-800">{item.title}</td>
+                          <td className="px-3 py-2">
+                            <span className="rounded bg-slate-100 px-2 py-1 font-mono text-xs">{item.ticket}</span>
+                          </td>
+                          <td className="px-3 py-2 text-slate-700">{item.cat}</td>
+                          <td className="px-3 py-2">
+                            <span className={`rounded-full px-2 py-1 text-xs font-medium ${STATUS_CLASS[item.status]}`}>
+                              {STATUS_LABEL[item.status]}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 text-slate-600">{item.comment}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
+              </div>
+
+              <div className="mt-4 rounded-lg border border-slate-200 bg-white p-4">
+                {!selectedIssue ? (
+                  <p className="text-sm text-slate-500">คลิกแต่ละหัวข้อในตาราง เพื่อเปิดรายละเอียดและแก้ไข note</p>
+                ) : (
+                  <div className="space-y-3">
+                    <div>
+                      <p className="text-xs uppercase text-slate-500">Selected issue</p>
+                      <h3 className="text-base font-semibold text-slate-800">{selectedIssue.title}</h3>
+                      <p className="mt-1 text-sm text-slate-600">{selectedIssue.comment}</p>
+                    </div>
+
+                    <div>
+                      <label className="mb-2 block text-xs uppercase text-slate-500">Note</label>
+                      <textarea
+                        className="min-h-28 w-full rounded-md border border-slate-300 p-3 text-sm outline-none focus:border-blue-500"
+                        placeholder="พิมพ์โน้ตหรือ action items ของหัวข้อนี้..."
+                        value={notesByIssue[selectedIssueKey ?? ""] ?? ""}
+                        onChange={(e) =>
+                          setNotesByIssue((prev) => ({
+                            ...prev,
+                            [selectedIssueKey ?? ""]: e.target.value,
+                          }))
+                        }
+                      />
+                      <p className="mt-2 text-xs text-slate-500">
+                        Phase 1: note เก็บในหน้านี้ชั่วคราว (Phase 2 ค่อยต่อฐานข้อมูล)
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
             </>
           )}
