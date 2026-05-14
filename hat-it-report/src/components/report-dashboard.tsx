@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as XLSX from "xlsx";
 import { ALL_MONTHS, reportByMonth } from "@/lib/mock-report-data";
 import { Issue, MonthlyReport } from "@/types/report";
 
@@ -28,12 +29,34 @@ function getStats(report?: MonthlyReport) {
   return { total, done, progress, hold, rate };
 }
 
+function parseStatus(value: unknown): Issue["status"] {
+  const s = String(value ?? "").toLowerCase();
+  if (/done|complete|closed/.test(s)) return "d";
+  if (/hold/.test(s)) return "h";
+  if (/not raised|n\/a|none/.test(s)) return "n";
+  return "p";
+}
+
+function detectCategory(title: string): Issue["cat"] {
+  const s = title.toLowerCase();
+  if (/ups|server|electric/.test(s)) return "Infrastructure";
+  if (/network|fiber|internet|wifi|vpn/.test(s)) return "Network";
+  if (/print|project/.test(s)) return "Project";
+  if (/laptop|notebook|asset|hardware|accessor/.test(s)) return "Asset";
+  if (/form|xml|develop|tool|workshop/.test(s)) return "Development";
+  if (/charge|bill|finance|cost/.test(s)) return "Finance";
+  if (/email|comms|announce|ticket process/.test(s)) return "Comms";
+  return "General";
+}
+
 export default function ReportDashboard() {
   const [month, setMonth] = useState("2026-04");
   const [selectedIssueKey, setSelectedIssueKey] = useState<string | null>(null);
   const [notesByIssue, setNotesByIssue] = useState<Record<string, string>>({});
   const [dbReport, setDbReport] = useState<MonthlyReport | null>(null);
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const fallbackReport = reportByMonth.get(month) ?? null;
   const report = dbReport ?? fallbackReport;
@@ -74,6 +97,73 @@ export default function ReportDashboard() {
       })
       .catch(() => undefined);
   }, [selectedIssue?.id, selectedIssueKey]);
+
+  const handleImportFile = async (file: File) => {
+    setImporting(true);
+    try {
+      const ab = await file.arrayBuffer();
+      const wb = XLSX.read(ab, { type: "array" });
+      const sheetName = wb.SheetNames.find((n) => /mom/i.test(n)) ?? wb.SheetNames[0];
+      const ws = wb.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json<(string | number | null)[]>(ws, { header: 1, defval: null });
+
+      let meetingDate = "";
+      let participant = "";
+      const issues: Issue[] = [];
+
+      for (const row of rows) {
+        if (!row) continue;
+        if (String(row[1] ?? "").trim().toLowerCase() === "date") {
+          meetingDate = String(row[2] ?? "").trim();
+        }
+        if (String(row[1] ?? "").trim().toLowerCase() === "participant") {
+          participant = String(row[2] ?? "").trim();
+        }
+
+        const topic = String(row[1] ?? "").trim();
+        if (/^\d+\./.test(topic)) {
+          const no = Number(topic.match(/^\d+/)?.[0] ?? issues.length + 1);
+          const title = topic.replace(/^\d+\.\s*/, "").split("\n")[0].trim();
+          const ticket = String(row[2] ?? "—").trim() || "—";
+          const status = parseStatus(row[3]);
+          const comment = String(row[4] ?? "").trim();
+          issues.push({ no, title, ticket, cat: detectCategory(title), status, comment });
+        }
+      }
+
+      if (!issues.length) {
+        alert("ไม่พบ issues ในไฟล์ Excel");
+        return;
+      }
+
+      const res = await fetch("/api/reports/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          monthKey: month,
+          meetingDate: meetingDate || null,
+          participant: participant || null,
+          sourceFile: file.name,
+          issues,
+        }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.error ?? "import failed");
+      }
+
+      const data = await fetch(`/api/reports/${month}`).then((r) => (r.ok ? r.json() : null));
+      setDbReport(data?.report ?? null);
+      alert(`Import สำเร็จ (${issues.length} issues)`);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Import failed";
+      alert(`Import ไม่สำเร็จ: ${msg}`);
+    } finally {
+      setImporting(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
 
   const saveNote = async () => {
     if (!selectedIssue?.id || !selectedIssueKey) return;
@@ -120,9 +210,23 @@ export default function ReportDashboard() {
                 </option>
               ))}
             </select>
-            <button className="rounded-md bg-blue-600 px-3 py-2 text-xs font-medium hover:bg-blue-700">
-              Import Excel
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={importing}
+              className="rounded-md bg-blue-600 px-3 py-2 text-xs font-medium hover:bg-blue-700 disabled:opacity-50"
+            >
+              {importing ? "Importing..." : "Import Excel"}
             </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx,.xls"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void handleImportFile(f);
+              }}
+            />
           </div>
         </header>
 
