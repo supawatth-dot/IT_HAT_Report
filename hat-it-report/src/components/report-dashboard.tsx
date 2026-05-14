@@ -102,8 +102,12 @@ export default function ReportDashboard() {
     setImporting(true);
     try {
       const ab = await file.arrayBuffer();
-      const wb = XLSX.read(ab, { type: "array" });
+      const wb = XLSX.read(ab, { type: "array", cellDates: true });
       const sheetName = wb.SheetNames.find((n) => /mom/i.test(n)) ?? wb.SheetNames[0];
+      if (!sheetName) {
+        alert("ไม่พบ sheet ใน Excel file");
+        return;
+      }
       const ws = wb.Sheets[sheetName];
       const rows = XLSX.utils.sheet_to_json<(string | number | null)[]>(ws, { header: 1, defval: null });
 
@@ -114,7 +118,12 @@ export default function ReportDashboard() {
       for (const row of rows) {
         if (!row) continue;
         if (String(row[1] ?? "").trim().toLowerCase() === "date") {
-          meetingDate = String(row[2] ?? "").trim();
+          const raw = row[2];
+          if (raw instanceof Date && !isNaN(raw.getTime())) {
+            meetingDate = raw.toISOString().slice(0, 10);
+          } else {
+            meetingDate = String(raw ?? "").trim();
+          }
         }
         if (String(row[1] ?? "").trim().toLowerCase() === "participant") {
           participant = String(row[2] ?? "").trim();
