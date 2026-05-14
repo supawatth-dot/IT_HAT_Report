@@ -109,7 +109,7 @@ export default function ReportDashboard() {
         return;
       }
       const ws = wb.Sheets[sheetName];
-      const rows = XLSX.utils.sheet_to_json<(string | number | null)[]>(ws, { header: 1, defval: null });
+      const rows = XLSX.utils.sheet_to_json<(string | number | Date | null)[]>(ws, { header: 1, defval: null });
 
       let meetingDate = "";
       let participant = "";
