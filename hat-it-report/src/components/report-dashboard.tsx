@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ALL_MONTHS, reportByMonth } from "@/lib/mock-report-data";
 import { Issue, MonthlyReport } from "@/types/report";
 
@@ -32,20 +32,67 @@ export default function ReportDashboard() {
   const [month, setMonth] = useState("2026-04");
   const [selectedIssueKey, setSelectedIssueKey] = useState<string | null>(null);
   const [notesByIssue, setNotesByIssue] = useState<Record<string, string>>({});
+  const [dbReport, setDbReport] = useState<MonthlyReport | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const report = reportByMonth.get(month);
+  const fallbackReport = reportByMonth.get(month) ?? null;
+  const report = dbReport ?? fallbackReport;
+
+  useEffect(() => {
+    let mounted = true;
+    fetch(`/api/reports/${month}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!mounted) return;
+        setDbReport(data?.report ?? null);
+      })
+      .catch(() => setDbReport(null));
+
+    return () => {
+      mounted = false;
+    };
+  }, [month]);
 
   const monthLabel = useMemo(
     () => ALL_MONTHS.find((m) => m.key === month)?.label ?? month,
     [month],
   );
 
-  const stats = getStats(report);
+  const stats = getStats(report ?? undefined);
 
   const selectedIssue = useMemo(() => {
     if (!report || !selectedIssueKey) return null;
     return report.issues.find((i) => `${report.monthKey}-${i.no}` === selectedIssueKey) ?? null;
   }, [report, selectedIssueKey]);
+
+  useEffect(() => {
+    if (!selectedIssue?.id || !selectedIssueKey) return;
+    fetch(`/api/issues/${selectedIssue.id}/notes`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        setNotesByIssue((prev) => ({ ...prev, [selectedIssueKey]: data?.note ?? prev[selectedIssueKey] ?? "" }));
+      })
+      .catch(() => undefined);
+  }, [selectedIssue?.id, selectedIssueKey]);
+
+  const saveNote = async () => {
+    if (!selectedIssue?.id || !selectedIssueKey) return;
+    setSaving(true);
+    try {
+      const noteText = notesByIssue[selectedIssueKey] ?? "";
+      const res = await fetch(`/api/issues/${selectedIssue.id}/notes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ noteText }),
+      });
+      if (!res.ok) throw new Error("save failed");
+      alert("บันทึก note สำเร็จ");
+    } catch {
+      alert("บันทึก note ไม่สำเร็จ");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <main className="mx-auto max-w-7xl p-6">
@@ -82,7 +129,7 @@ export default function ReportDashboard() {
         <section className="bg-slate-50 p-4">
           {!report ? (
             <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-              ไม่มีข้อมูลสำหรับ {monthLabel} — Phase 2 จะเชื่อม Excel import + API จริง
+              ไม่มีข้อมูลสำหรับ {monthLabel}
             </div>
           ) : (
             <>
@@ -160,9 +207,18 @@ export default function ReportDashboard() {
                           }))
                         }
                       />
-                      <p className="mt-2 text-xs text-slate-500">
-                        Phase 1: note เก็บในหน้านี้ชั่วคราว (Phase 2 ค่อยต่อฐานข้อมูล)
-                      </p>
+                      <div className="mt-2 flex items-center gap-2">
+                        <button
+                          onClick={saveNote}
+                          disabled={!selectedIssue.id || saving}
+                          className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                        >
+                          {saving ? "Saving..." : "Save note"}
+                        </button>
+                        {!selectedIssue.id && (
+                          <span className="text-xs text-amber-600">เดือนจาก mock data ยังไม่ผูก DB issue_id</span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 )}

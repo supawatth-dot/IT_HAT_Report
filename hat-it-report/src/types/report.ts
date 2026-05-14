@@ -11,6 +11,7 @@ export type IssueCategory =
   | "General";
 
 export interface Issue {
+  id?: string;
   no: number;
   title: string;
   ticket: string;

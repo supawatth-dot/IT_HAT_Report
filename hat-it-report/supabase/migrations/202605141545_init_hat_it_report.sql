@@ -88,79 +88,93 @@ alter table public.issues enable row level security;
 alter table public.issue_notes enable row level security;
 
 -- user_roles policies
-create policy if not exists "user_roles_select_self_or_admin"
+DROP POLICY IF EXISTS "user_roles_select_self_or_admin" ON public.user_roles;
+create policy "user_roles_select_self_or_admin"
 on public.user_roles
 for select
 using (auth.uid() = user_id or public.my_role() = 'admin');
 
-create policy if not exists "user_roles_admin_all"
+DROP POLICY IF EXISTS "user_roles_admin_all" ON public.user_roles;
+create policy "user_roles_admin_all"
 on public.user_roles
 for all
 using (public.my_role() = 'admin')
 with check (public.my_role() = 'admin');
 
 -- reports policies
-create policy if not exists "reports_select_all_auth"
+DROP POLICY IF EXISTS "reports_select_all_auth" ON public.reports;
+create policy "reports_select_all_auth"
 on public.reports
 for select
 using (auth.uid() is not null);
 
-create policy if not exists "reports_write_editor_admin"
+DROP POLICY IF EXISTS "reports_write_editor_admin" ON public.reports;
+create policy "reports_write_editor_admin"
 on public.reports
 for insert
 with check (public.my_role() in ('editor', 'admin'));
 
-create policy if not exists "reports_update_editor_admin"
+DROP POLICY IF EXISTS "reports_update_editor_admin" ON public.reports;
+create policy "reports_update_editor_admin"
 on public.reports
 for update
 using (public.my_role() in ('editor', 'admin'))
 with check (public.my_role() in ('editor', 'admin'));
 
-create policy if not exists "reports_delete_admin"
+DROP POLICY IF EXISTS "reports_delete_admin" ON public.reports;
+create policy "reports_delete_admin"
 on public.reports
 for delete
 using (public.my_role() = 'admin');
 
 -- issues policies
-create policy if not exists "issues_select_all_auth"
+DROP POLICY IF EXISTS "issues_select_all_auth" ON public.issues;
+create policy "issues_select_all_auth"
 on public.issues
 for select
 using (auth.uid() is not null);
 
-create policy if not exists "issues_write_editor_admin"
+DROP POLICY IF EXISTS "issues_write_editor_admin" ON public.issues;
+create policy "issues_write_editor_admin"
 on public.issues
 for insert
 with check (public.my_role() in ('editor', 'admin'));
 
-create policy if not exists "issues_update_editor_admin"
+DROP POLICY IF EXISTS "issues_update_editor_admin" ON public.issues;
+create policy "issues_update_editor_admin"
 on public.issues
 for update
 using (public.my_role() in ('editor', 'admin'))
 with check (public.my_role() in ('editor', 'admin'));
 
-create policy if not exists "issues_delete_admin"
+DROP POLICY IF EXISTS "issues_delete_admin" ON public.issues;
+create policy "issues_delete_admin"
 on public.issues
 for delete
 using (public.my_role() = 'admin');
 
 -- issue_notes policies
-create policy if not exists "issue_notes_select_all_auth"
+DROP POLICY IF EXISTS "issue_notes_select_all_auth" ON public.issue_notes;
+create policy "issue_notes_select_all_auth"
 on public.issue_notes
 for select
 using (auth.uid() is not null);
 
-create policy if not exists "issue_notes_insert_editor_admin"
+DROP POLICY IF EXISTS "issue_notes_insert_editor_admin" ON public.issue_notes;
+create policy "issue_notes_insert_editor_admin"
 on public.issue_notes
 for insert
 with check (public.my_role() in ('editor', 'admin'));
 
-create policy if not exists "issue_notes_update_editor_admin"
+DROP POLICY IF EXISTS "issue_notes_update_editor_admin" ON public.issue_notes;
+create policy "issue_notes_update_editor_admin"
 on public.issue_notes
 for update
 using (public.my_role() in ('editor', 'admin'))
 with check (public.my_role() in ('editor', 'admin'));
 
-create policy if not exists "issue_notes_delete_admin"
+DROP POLICY IF EXISTS "issue_notes_delete_admin" ON public.issue_notes;
+create policy "issue_notes_delete_admin"
 on public.issue_notes
 for delete
 using (public.my_role() = 'admin');
