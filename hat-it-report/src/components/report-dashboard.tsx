@@ -1,0 +1,133 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { ALL_MONTHS, reportByMonth } from "@/lib/mock-report-data";
+import { Issue, MonthlyReport } from "@/types/report";
+
+const STATUS_LABEL: Record<Issue["status"], string> = {
+  d: "Done",
+  p: "In-progress",
+  h: "On-hold",
+  n: "Not raised",
+};
+
+const STATUS_CLASS: Record<Issue["status"], string> = {
+  d: "bg-emerald-100 text-emerald-700",
+  p: "bg-amber-100 text-amber-700",
+  h: "bg-rose-100 text-rose-700",
+  n: "bg-stone-100 text-stone-600",
+};
+
+function getStats(report?: MonthlyReport) {
+  if (!report) return { total: 0, done: 0, progress: 0, hold: 0, rate: 0 };
+  const done = report.issues.filter((x) => x.status === "d").length;
+  const progress = report.issues.filter((x) => x.status === "p").length;
+  const hold = report.issues.filter((x) => x.status === "h").length;
+  const total = done + progress + hold;
+  const rate = total ? Math.round((done / total) * 100) : 0;
+  return { total, done, progress, hold, rate };
+}
+
+export default function ReportDashboard() {
+  const [month, setMonth] = useState("2026-04");
+  const report = reportByMonth.get(month);
+
+  const monthLabel = useMemo(
+    () => ALL_MONTHS.find((m) => m.key === month)?.label ?? month,
+    [month],
+  );
+
+  const stats = getStats(report);
+
+  return (
+    <main className="mx-auto max-w-7xl p-6">
+      <div className="overflow-hidden rounded-xl border border-slate-200">
+        <header className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 p-4 text-white">
+          <div>
+            <h1 className="text-sm font-medium">HAT | IT Department — Monthly Report</h1>
+            <p className="mt-1 text-xs text-slate-300">
+              {report ? `Meeting: ${report.date} · ${report.participant}` : `No data — ${monthLabel}`}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <select
+              value={month}
+              onChange={(e) => setMonth(e.target.value)}
+              className="rounded-md border border-slate-500 bg-slate-800 px-3 py-2 text-xs text-white"
+            >
+              {ALL_MONTHS.map((m) => (
+                <option key={m.key} value={m.key}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+            <button className="rounded-md bg-blue-600 px-3 py-2 text-xs font-medium hover:bg-blue-700">
+              Import Excel
+            </button>
+          </div>
+        </header>
+
+        <section className="bg-slate-50 p-4">
+          {!report ? (
+            <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+              ไม่มีข้อมูลสำหรับ {monthLabel} — Phase 2 จะเชื่อม Excel import + API จริง
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+                <KpiCard label="Active" value={stats.total} />
+                <KpiCard label="Done" value={stats.done} />
+                <KpiCard label="In-progress" value={stats.progress} />
+                <KpiCard label="On-hold" value={stats.hold} />
+                <KpiCard label="Completion" value={`${stats.rate}%`} />
+              </div>
+
+              <div className="mt-4 overflow-auto rounded-lg border border-slate-200 bg-white">
+                <table className="w-full min-w-[860px] text-left text-sm">
+                  <thead className="bg-slate-100 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="px-3 py-2">#</th>
+                      <th className="px-3 py-2">Issue / Topic</th>
+                      <th className="px-3 py-2">Ticket</th>
+                      <th className="px-3 py-2">Category</th>
+                      <th className="px-3 py-2">Status</th>
+                      <th className="px-3 py-2">Comment</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.issues.map((item) => (
+                      <tr key={`${item.no}-${item.title}`} className="border-t border-slate-100">
+                        <td className="px-3 py-2 text-slate-500">{item.no}</td>
+                        <td className="px-3 py-2 font-medium text-slate-800">{item.title}</td>
+                        <td className="px-3 py-2">
+                          <span className="rounded bg-slate-100 px-2 py-1 font-mono text-xs">{item.ticket}</span>
+                        </td>
+                        <td className="px-3 py-2 text-slate-700">{item.cat}</td>
+                        <td className="px-3 py-2">
+                          <span className={`rounded-full px-2 py-1 text-xs font-medium ${STATUS_CLASS[item.status]}`}>
+                            {STATUS_LABEL[item.status]}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">{item.comment}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function KpiCard({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white p-3">
+      <div className="text-[11px] uppercase tracking-wide text-slate-500">{label}</div>
+      <div className="mt-1 text-2xl font-semibold text-slate-800">{value}</div>
+    </div>
+  );
+}
