@@ -1,5 +1,15 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Phase 2 (Supabase migration)
+
+1. Create a Supabase project
+2. Open SQL Editor and run:
+   - `supabase/migrations/202605141545_init_hat_it_report.sql`
+3. Set env:
+   - copy `.env.example` to `.env.local`
+   - fill `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+4. Assign roles in `public.user_roles` (`viewer` / `editor` / `admin`)
+
 ## Getting Started
 
 First, run the development server:
