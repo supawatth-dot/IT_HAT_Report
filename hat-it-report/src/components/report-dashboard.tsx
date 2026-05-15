@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { ALL_MONTHS, reportByMonth } from "@/lib/mock-report-data";
 import { Issue, MonthlyReport } from "@/types/report";
+import { createClient } from "@/lib/supabase/client";
 
 const STATUS_LABEL: Record<Issue["status"], string> = {
   d: "Done",
@@ -56,7 +57,15 @@ export default function ReportDashboard() {
   const [dbReport, setDbReport] = useState<MonthlyReport | null>(null);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const supabase = createClient();
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      setUserEmail(data.user?.email ?? null);
+    });
+  }, []);
 
   const fallbackReport = reportByMonth.get(month) ?? null;
   const report = dbReport ?? fallbackReport;
@@ -236,6 +245,25 @@ export default function ReportDashboard() {
                 if (f) void handleImportFile(f);
               }}
             />
+            {userEmail ? (
+              <button
+                onClick={async () => {
+                  await supabase.auth.signOut();
+                  setUserEmail(null);
+                  window.location.reload();
+                }}
+                className="rounded-md border border-slate-600 px-3 py-2 text-xs text-slate-300 hover:bg-slate-800"
+              >
+                {userEmail.split("@")[0]} · Sign out
+              </button>
+            ) : (
+              <a
+                href="/login"
+                className="rounded-md border border-slate-600 px-3 py-2 text-xs text-slate-300 hover:bg-slate-800"
+              >
+                Sign in
+              </a>
+            )}
           </div>
         </header>
 
